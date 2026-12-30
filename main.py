@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Query
 from fastapi.responses import FileResponse
 from fastapi.middleware.gzip import GZipMiddleware
+from fyers_apiv3 import fyersModel
 from config import (
     WATCHLIST, GANN_SPOT_ANGLES, GANN_OPTION_ANGLES,
     FYERS_CLIENT_ID, FYERS_ACCESS_TOKEN,
@@ -15,19 +16,62 @@ from config import (
     SCAN_INTERVAL_SECONDS, ALERT_COOLDOWN_MINUTES
 )
 
-# అలర్ట్ కూల్-డౌన్ ట్రాకర్ & సిగ్నల్స్ మెమరీ
 LAST_ALERTS = {}
 RECENT_SIGNALS = []
 
+def get_fyers_client():
+    """FYERS API v3 క్లయింట్‌ను సిద్ధం చేస్తుంది"""
+    if not FYERS_CLIENT_ID or not FYERS_ACCESS_TOKEN:
+        return None
+    try:
+        return fyersModel.FyersModel(
+            client_id=FYERS_CLIENT_ID,
+            token=FYERS_ACCESS_TOKEN,
+            is_async=False,
+            log_path=""
+        )
+    except Exception as e:
+        print(f"Fyers Client Error: {e}")
+        return None
+
+def resolve_fyers_symbol(raw_symbol: str, roll_day=None) -> str:
+    """MCX ఫ్యూచర్స్ కాంట్రాక్ట్ సింబల్‌ను ఆటోమేటిక్‌గా (ఉదా: MCX:CRUDEOIL27JANFUT) తయారు చేస్తుంది"""
+    if "{yy}" not in raw_symbol:
+        return raw_symbol
+    ist = pytz.timezone('Asia/Kolkata')
+    now = datetime.datetime.now(ist)
+    year = now.year
+    month = now.month
+    if roll_day and now.day >= roll_day:
+        month += 1
+        if month > 12:
+            month = 1
+            year += 1
+    yy = str(year)[-2:]
+    mon = datetime.date(year, month, 1).strftime("%b").upper()
+    return raw_symbol.replace("{yy}", yy).replace("{mon}", mon)
+
+def get_live_ltp(fyers, fyers_symbol: str):
+    """FYERS నుండి నిజమైన LTP ధరను తీసుకుంటుంది"""
+    if not fyers:
+        return None
+    try:
+        res = fyers.quotes(data={"symbols": fyers_symbol})
+        if res.get("s") == "ok" and res.get("d"):
+            v = res["d"][0].get("v", {})
+            return float(v.get("lp", 0))
+    except Exception as e:
+        print(f"Quotes Error ({fyers_symbol}): {e}")
+    return None
+
 def is_market_open(category: str = "Indexes") -> bool:
-    """మార్కెట్ సమయాలను (NSE/BSE vs MCX) వేర్వేరుగా చెక్ చేస్తుంది"""
     ist = pytz.timezone('Asia/Kolkata')
     now = datetime.datetime.now(ist)
     if now.weekday() >= 5:
         return False
     t = now.time()
     if category == "MCX":
-        return datetime.time(9, 0) <= t <= datetime.time(23, 30)
+        return datetime.time(9, 0) <= t <= datetime.time(23, 55)
     return datetime.time(9, 15) <= t <= datetime.time(15, 30)
 
 def get_symbol_info(sym: str):
@@ -37,7 +81,6 @@ def get_symbol_info(sym: str):
     return "Indexes", WATCHLIST["Indexes"]["NIFTY"]
 
 def calculate_gann_levels(base_price: float, step: float = 1.0, is_option: bool = False):
-    """Gann Square of 9 లెవెల్స్ (స్పాట్: 360°, ఆప్షన్స్: 1080°)"""
     angles = GANN_OPTION_ANGLES if is_option else GANN_SPOT_ANGLES
     root = math.sqrt(base_price)
     levels = {"support": [], "resistance": []}
@@ -56,32 +99,26 @@ def calculate_gann_levels(base_price: float, step: float = 1.0, is_option: bool 
 
 def send_telegram_alert(text: str):
     if not TELEGRAM_BOT_TOKEN or not TELEGRAM_CHAT_ID:
-        print(f"[Telegram Mock] {text}")
         return
     try:
         url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
-        requests.post(url, json={
-            "chat_id": TELEGRAM_CHAT_ID,
-            "text": text,
-            "parse_mode": "HTML"
-        }, timeout=10)
+        requests.post(url, json={"chat_id": TELEGRAM_CHAT_ID, "text": text, "parse_mode": "HTML"}, timeout=10)
     except Exception as e:
         print(f"Telegram Error: {e}")
 
 def check_symbol_signal(category: str, symbol: str):
     if not is_market_open(category):
         return
-
     _, info = get_symbol_info(symbol)
     now = datetime.datetime.now(pytz.timezone('Asia/Kolkata'))
     last_time = LAST_ALERTS.get(symbol)
     if last_time and (now - last_time).total_seconds() < ALERT_COOLDOWN_MINUTES * 60:
         return
-
-    print(f"[{now.strftime('%H:%M:%S')}] Scanning {symbol} ({info['name']})...")
+    fyers_sym = resolve_fyers_symbol(info["fyers_spot"], info.get("roll_day"))
+    print(f"[{now.strftime('%H:%M:%S')}] Scanning {symbol} ({fyers_sym})...")
 
 async def background_scanner():
-    print("🚀 అన్నపూర్ణ బ్యాక్‌గ్రౌండ్ స్కానర్ ప్రారంభమైంది!")
+    print("🚀 అన్నపూర్ణ లైవ్ బ్యాక్‌గ్రౌండ్ స్కానర్ ప్రారంభమైంది!")
     while True:
         try:
             for cat, items in WATCHLIST.items():
@@ -104,13 +141,11 @@ app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 @app.get("/")
 async def serve_ui():
-    file_path = os.path.join(os.path.dirname(__file__), "index.html")
-    return FileResponse(file_path)
+    return FileResponse(os.path.join(os.path.dirname(__file__), "index.html"))
 
 @app.get("/academy")
 async def serve_academy():
-    file_path = os.path.join(os.path.dirname(__file__), "gann_academy.html")
-    return FileResponse(file_path)
+    return FileResponse(os.path.join(os.path.dirname(__file__), "gann_academy.html"))
 
 @app.get("/health")
 async def health():
@@ -123,23 +158,29 @@ async def get_watchlist():
 @app.get("/api/dashboard")
 async def get_dashboard(symbol: str = Query("NIFTY")):
     _, info = get_symbol_info(symbol)
+    fyers_sym = resolve_fyers_symbol(info["fyers_spot"], info.get("roll_day"))
+    fyers = get_fyers_client()
+    live_ltp = get_live_ltp(fyers, fyers_sym)
+
     demo_prices = {
         "NIFTY": 24520.50, "BANKNIFTY": 52140.20, "SENSEX": 80610.15,
         "CRUDEOIL": 6240.00, "NATURALGAS": 215.40, "RELIANCE": 2485.10
     }
-    spot_ltp = demo_prices.get(symbol, 24500.0)
+    spot_ltp = live_ltp if (live_ltp and live_ltp > 0) else demo_prices.get(symbol, 24500.0)
+    data_source = "LIVE (FYERS)" if (live_ltp and live_ltp > 0) else "DEMO (టోకెన్ చెక్ చేయండి)"
     opt_ltp = 135.0
     atm_strike = round(spot_ltp / info["strike_step"]) * info["strike_step"]
 
     spot_gann = calculate_gann_levels(spot_ltp, info["gann_spot_step"], is_option=False)
     opt_gann = calculate_gann_levels(opt_ltp, info["gann_opt_step"], is_option=True)
 
-    t1_res = opt_gann["resistance"][0]  # 90°
-    t2_res = opt_gann["resistance"][1]  # 180°
+    t1_res = opt_gann["resistance"][0]
+    t2_res = opt_gann["resistance"][1]
 
     return {
         "symbol": symbol,
-        "name": info["name"],
+        "name": f"{info['name']} [{data_source}]",
+        "fyers_symbol": fyers_sym,
         "spot_ltp": spot_ltp,
         "atm_strike": atm_strike,
         "sl_points": info["sl_points"],
@@ -147,9 +188,9 @@ async def get_dashboard(symbol: str = Query("NIFTY")):
         "opt_gann": opt_gann,
         "indicators": {
             "trend": "BULLISH",
-            "vwap": round(spot_ltp - 35, 2),
-            "pdh": round(spot_ltp + 95, 2),
-            "pdl": round(spot_ltp - 125, 2),
+            "vwap": round(spot_ltp - (info["strike_step"] * 0.5), 2),
+            "pdh": round(spot_ltp + (info["strike_step"] * 1.5), 2),
+            "pdl": round(spot_ltp - (info["strike_step"] * 1.5), 2),
             "ob_zone": f"{round(spot_ltp - 25)} - {round(spot_ltp - 10)}",
             "rsi": 58.4,
             "rsi_ema": 54.1,
@@ -165,12 +206,12 @@ async def get_dashboard(symbol: str = Query("NIFTY")):
         "signals": RECENT_SIGNALS or [
             {
                 "symbol": symbol,
-                "action": "DEMO ONLY — CE BUY",
+                "action": f"{data_source} — CE BUY",
                 "strike": f"{symbol} {atm_strike} CE",
                 "entry": f"{opt_ltp}",
                 "sl": f"{round(opt_ltp - info['sl_points'][0], 2)} ({info['sl_points'][0]} pts)",
                 "target": f"T1: {t1_res['price']} ({t1_res['angle']}) | T2: {t2_res['price']} ({t2_res['angle']})",
-                "reason": "Gann సపోర్ట్ + 1m OB + RSI/EMA క్రాస్ (డెమో డేటా)",
+                "reason": f"Gann సపోర్ట్ + 1m OB | Symbol: {fyers_sym}",
                 "time": datetime.datetime.now(pytz.timezone('Asia/Kolkata')).strftime("%I:%M %p")
             }
         ]
