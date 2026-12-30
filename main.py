@@ -35,7 +35,7 @@ def get_fyers_client():
         return None
 
 def resolve_fyers_symbol(raw_symbol: str, roll_day=None) -> str:
-    """MCX ఫ్యూచర్స్ కాంట్రాక్ట్ సింబల్‌ను ఆటోమేటిక్‌గా (ఉదా: MCX:CRUDEOIL27JANFUT) తయారు చేస్తుంది"""
+    """MCX ఫ్యూచర్స్ కాంట్రాక్ట్ సింబల్‌ను ఆటోమేటిక్‌గా తయారు చేస్తుంది"""
     if "{yy}" not in raw_symbol:
         return raw_symbol
     ist = pytz.timezone('Asia/Kolkata')
@@ -63,6 +63,38 @@ def get_live_ltp(fyers, fyers_symbol: str):
     except Exception as e:
         print(f"Quotes Error ({fyers_symbol}): {e}")
     return None
+
+def get_live_candles(fyers, fyers_symbol: str, resolution: str = "5"):
+    """FYERS నుండి నిజమైన చార్ట్ క్యాండిల్స్ తీసుకుంటుంది"""
+    if not fyers:
+        return []
+    try:
+        ist = pytz.timezone('Asia/Kolkata')
+        today = datetime.datetime.now(ist).strftime("%Y-%m-%d")
+        past_date = (datetime.datetime.now(ist) - datetime.timedelta(days=5)).strftime("%Y-%m-%d")
+        data = {
+            "symbol": fyers_symbol,
+            "resolution": resolution,
+            "date_format": "1",
+            "range_from": past_date,
+            "range_to": today,
+            "cont_flag": "1"
+        }
+        res = fyers.history(data=data)
+        if res.get("s") == "ok" and res.get("candles"):
+            return [
+                {
+                    "time": int(c[0]),
+                    "open": float(c[1]),
+                    "high": float(c[2]),
+                    "low": float(c[3]),
+                    "close": float(c[4])
+                }
+                for c in res["candles"][-120:]
+            ]
+    except Exception as e:
+        print(f"History Error ({fyers_symbol}): {e}")
+    return []
 
 def is_market_open(category: str = "Indexes") -> bool:
     ist = pytz.timezone('Asia/Kolkata')
@@ -161,6 +193,7 @@ async def get_dashboard(symbol: str = Query("NIFTY")):
     fyers_sym = resolve_fyers_symbol(info["fyers_spot"], info.get("roll_day"))
     fyers = get_fyers_client()
     live_ltp = get_live_ltp(fyers, fyers_sym)
+    candles = get_live_candles(fyers, fyers_sym, resolution="5")
 
     demo_prices = {
         "NIFTY": 24520.50, "BANKNIFTY": 52140.20, "SENSEX": 80610.15,
@@ -182,6 +215,7 @@ async def get_dashboard(symbol: str = Query("NIFTY")):
         "name": f"{info['name']} [{data_source}]",
         "fyers_symbol": fyers_sym,
         "spot_ltp": spot_ltp,
+        "candles": candles,
         "atm_strike": atm_strike,
         "sl_points": info["sl_points"],
         "spot_gann": spot_gann,
