@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="te">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>అన్నపూర్ణ — W.D. Gann విద్యాలయం</title>
+  <style>
+    :root {
+      --bg: #0B0E14;
+      --panel: #131822;
+      --border: #232A38;
+      --text: #E6EDF3;
+      --muted: #8B949E;
+      --gold: #FFB300;
+      --green: #00C853;
+      --blue: #29B6F6;
+      --red: #FF3B30;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
+    body { background: var(--bg); color: var(--text); line-height: 1.7; padding-bottom: 40px; }
+    header {
+      background: var(--panel); border-bottom: 1px solid var(--border);
+      padding: 12px 16px; display: flex; align-items: center; justify-content: space-between;
+      position: sticky; top: 0; z-index: 100;
+    }
+    .brand { color: var(--gold); font-weight: 700; font-size: 16px; }
+    .back-btn {
+      background: #1C2331; color: var(--text); text-decoration: none;
+      border: 1px solid var(--border); padding: 6px 12px; border-radius: 6px; font-size: 13px;
+    }
+    .container { max-width: 820px; margin: 16px auto; padding: 0 14px; display: flex; flex-direction: column; gap: 16px; }
+    .card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 10px; padding: 16px;
+    }
+    h2 { color: var(--gold); font-size: 17px; margin-bottom: 10px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+    ul { padding-left: 20px; margin: 6px 0; }
+    li { margin-bottom: 6px; font-size: 14px; }
+    .toc a {
+      display: block; color: var(--text); text-decoration: none;
+      padding: 6px 10px; border-radius: 6px; margin: 4px 0; background: #0F141D; border: 1px solid var(--border);
+      font-size: 14px;
+    }
+    .toc a:hover { border-color: var(--gold); color: var(--gold); }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600;
+      background: rgba(255,179,0,0.15); color: var(--gold); margin-right: 6px;
+    }
+    .rule-box {
+      background: #0F141D; border-left: 3px solid var(--green);
+      padding: 10px 12px; margin: 8px 0; border-radius: 4px; font-size: 14px;
+    }
+    .warn-box {
+      background: #0F141D; border-left: 3px solid var(--red);
+      padding: 10px 12px; margin: 8px 0; border-radius: 4px; font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">📚 అన్నపూర్ణ — W.D. Gann విద్యాలయం</div>
+    <a href="/" class="back-btn">← చార్ట్‌కు వెళ్ళండి</a>
+  </header>
+
+  <div class="container">
+    <div class="card toc">
+      <h2>విషయ సూచిక (Index)</h2>
+      <a href="#roadmap">1. డ్యూటీతో చదువుకునే 3-దశల రోడ్‌మ్యాప్</a>
+      <a href="#rules">2. Gann ముఖ్యమైన ట్రేడింగ్ నియమాలు & స్టాప్-లాస్</a>
+      <a href="#sq9">3. Gann Square of 9 & ఆప్షన్స్ 1080° లెక్కలు</a>
+      <a href="#cube">4. Gann Cube Root & టైమ్ సైకిల్స్ (Time Cycles)</a>
+      <a href="#angles">5. Gann యాంగిల్స్ (1x1, 2x1, 1x2) & MCX కమోడిటీలు</a>
+      <a href="#smc">6. Gann + SMC (15m లోపల 1m OB) ఎంట్రీ సెటప్</a>
+    </div>
+
+    <div class="card" id="roadmap">
+      <h2>1. డ్యూటీతో చదువుకునే 3-దశల రోడ్‌మ్యాప్</h2>
+      <ul>
+        <li><span class="badge">దశ 1 (1–2 నెలలు)</span> <b>బేసిక్స్:</b> Gann నియమాలు, స్టాప్-లాస్ క్రమశిక్షణ, మరియు Square of 9 (90°–360°) సపోర్ట్/రెసిస్టెన్స్ గుర్తించడం.</li>
+        <li><span class="badge">దశ 2 (3–6 నెలలు)</span> <b>ఇంటర్మీడియట్:</b> ఆప్షన్స్‌లో 1080° వరకు లెవెల్స్, Gann యాంగిల్స్, మరియు 15m లోపల 1m OB తో పేపర్ ట్రేడింగ్ ప్రాక్టీస్.</li>
+        <li><span class="badge">దశ 3 (6+ నెలలు)</span> <b>మాస్టరీ:</b> టైమ్ సైకిల్స్, Gann Cube Root, MCX కమోడిటీలు, మరియు లైవ్ OI/GEX/DEX కన్ఫర్మేషన్‌తో స్థిరమైన ట్రేడింగ్.</li>
+      </ul>
+    </div>
+
+    <div class="card" id="rules">
+      <h2>2. Gann ముఖ్యమైన ట్రేడింగ్ నియమాలు & స్టాప్-లాస్</h2>
+      <div class="warn-box">
+        <b>కఠినమైన స్టాప్-లాస్ (SL) నియమం:</b><br>
+        • <b>Nifty 50:</b> 10 నుండి 15 పాయింట్లు మాత్రమే.<br>
+        • <b>Bank Nifty & Sensex:</b> 20 నుండి 30 పాయింట్లు మాత్రమే.<br>
+        • <b>ట్రేడింగ్ ఎంపిక:</b> కేవలం <b>ATM / ITM ఆప్షన్ బయింగ్</b> మాత్రమే.
+      </div>
+      <ul>
+        <li>మొత్తం మూలధనాన్ని 10 భాగాలు చేసి, ఒక్క ట్రేడ్‌లో 1 భాగానికి మించి రిస్క్ చేయకూడదు.</li>
+        <li>ధర ముఖ్యమైన Gann లెవెల్ దాటితే వెంటనే స్టాప్-లాస్‌ను ట్రైల్ (TSL) చేయాలి.</li>
+        <li>ట్రెండ్‌కు వ్యతిరేకంగా ఎప్పుడూ ట్రేడ్ చేయకూడదు (VWAP & RSI/EMA మద్దతు చూడాలి).</li>
+      </ul>
+    </div>
+
+    <div class="card" id="sq9">
+      <h2>3. Gann Square of 9 & ఆప్షన్స్ 1080° లెక్కలు</h2>
+      <div class="rule-box">
+        • <b>ఫార్ములా:</b> <code>(√Base ± ఫ్యాక్టర్)²</code><br>
+        • <b>స్పాట్ చార్ట్:</b> <code>90°, 180°, 270°, 360°</code> లెవెల్స్ (0.125, 0.25 లెక్కలు అవసరం లేదు).<br>
+        • <b>Sensex ప్రత్యేక నియమం:</b> Sensex <b>స్పాట్ చార్ట్‌కు 0.5 step</b> వాడాలి; ఆప్షన్ చార్ట్‌కు 0.5 step అవసరం లేదు.<br>
+        • <b>ఆప్షన్ చార్ట్ (ATM/ITM):</b> పెద్ద మూవ్‌మెంట్స్ పట్టుకోవడానికి <code>90° నుండి 1080°</code> (540°, 720°, 900°, 1080°) వరకు లెవెల్స్ వాడతాము.
+      </div>
+    </div>
+
+    <div class="card" id="cube">
+      <h2>4. Gann Cube Root & టైమ్ సైకిల్స్ (Time Cycles)</h2>
+      <ul>
+        <li><b>Gann Cube Root:</b> వర్గమూలం లాగే ఘనమూలం (Cube Root) ద్వారా దీర్ఘకాలిక మలుపులను గుర్తించవచ్చు.</li>
+        <li><b>ధర & సమయం (Price & Time):</b> ఒక పెద్ద హై లేదా లో ఏర్పడిన తర్వాత <b>30, 45, 90, 180, 360</b> క్యాండిల్స్ లేదా రోజుల వద్ద మార్కెట్ రివర్స్ అయ్యే అవకాశం ఎక్కువగా ఉంటుంది.</li>
+      </ul>
+    </div>
+
+    <div class="card" id="angles">
+      <h2>5. Gann యాంగిల్స్ (1x1, 2x1, 1x2) & MCX కమోడిటీలు</h2>
+      <ul>
+        <li><b>1x1 లైన్ (45° యాంగిల్):</b> ధర దీని పైన ఉంటే బలమైన బుల్లిష్, కింద ఉంటే బేరిష్.</li>
+        <li><b>MCX కమోడిటీలు (Crude Oil & Natural Gas):</b> ఈవెనింగ్ సెషన్‌లో (6:00 PM తర్వాత) వాలటాలిటీ ఎక్కువగా ఉంటుంది కాబట్టి Gann లెవెల్స్ మరియు Volume కన్ఫర్మేషన్ తప్పనిసరిగా చూడాలి.</li>
+      </ul>
+    </div>
+
+    <div class="card" id="smc">
+      <h2>6. Gann + SMC (15m లోపల 1m OB) ఎంట్రీ సెటప్</h2>
+      <div class="rule-box">
+        <b>అన్నపూర్ణ 3-స్టెప్ ఎంట్రీ ప్లాన్:</b><br>
+        1. <b>స్థానం:</b> ధర ముఖ్యమైన Gann సపోర్ట్/రెసిస్టెన్స్ లేదా PDH/PDL దగ్గర ఉండాలి.<br>
+        2. <b>ఎంట్రీ జోన్:</b> పూర్తయిన <b>15 నిమిషాల గ్రీన్ క్యాండిల్ లోపల ఉన్న అత్యల్ప 1-మినిట్ Order Block (1m OB)</b> వద్ద ధర టచ్ అయి రిజెక్ట్ అవ్వాలి.<br>
+        3. <b>కన్ఫర్మేషన్:</b> VWAP అనుకూలంగా ఉండి, RSI తన EMA ను క్రాస్ చేసి, Change in OI / GEX / DEX అదే దిశను చూపించాలి.
+      </div>
+    </div>
+  </div>
+</body>
+</html>
