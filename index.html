@@ -21,7 +21,6 @@
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
     body { background: var(--bg); color: var(--text); height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
 
-    /* Top Bar */
     .topbar {
       display: flex; align-items: center; justify-content: space-between;
       padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--border);
@@ -36,7 +35,6 @@
     }
     .btn:hover, .btn.active { border-color: var(--gold); color: var(--gold); }
 
-    /* Dropdown Menus */
     .dropdown {
       display: none; position: absolute; top: 38px; right: 0;
       background: var(--panel); border: 1px solid var(--border);
@@ -53,14 +51,12 @@
     .sym-item { padding: 6px 8px; cursor: pointer; border-radius: 4px; font-size: 13px; }
     .sym-item:hover { background: #1F2937; }
 
-    /* Status Strip (Separate from chart) */
     .status-strip {
       background: #0F141D; border-bottom: 1px solid var(--border);
       padding: 6px 12px; font-size: 12px; line-height: 1.5;
       display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
     }
 
-    /* Main Grid */
     .main { flex: 1; display: grid; grid-template-columns: 1fr 310px; overflow: hidden; }
     .charts-area { display: flex; flex-direction: column; padding: 6px; overflow: hidden; }
     .chart-box {
@@ -78,7 +74,6 @@
     .card h4 { color: var(--gold); margin-bottom: 6px; font-size: 13px; }
     .oi-row { display: flex; justify-content: space-between; align-items: center; margin: 4px 0; }
 
-    /* Bottom Nav for Mobile */
     .mobile-nav { display: none; background: var(--panel); border-top: 1px solid var(--border); }
     .mobile-nav button {
       flex: 1; padding: 10px 4px; background: none; border: none;
@@ -92,13 +87,11 @@
       .sidebar.mobile-show { display: flex; position: absolute; inset: 48px 0 42px 0; z-index: 50; }
       .mobile-nav { display: flex; }
       .brand { font-size: 14px; }
-      .hide-mobile { display: none; }
     }
   </style>
 </head>
 <body>
 
-  <!-- Top Bar -->
   <div class="topbar">
     <div class="brand">అన్నపూర్ణ</div>
     <div class="controls">
@@ -140,10 +133,8 @@
     </div>
   </div>
 
-  <!-- Status Strip -->
   <div class="status-strip" id="statusCard">లోడ్ అవుతోంది...</div>
 
-  <!-- Main Workspace -->
   <div class="main">
     <div class="charts-area">
       <div class="chart-box" id="spotChart"></div>
@@ -161,7 +152,6 @@
     </div>
   </div>
 
-  <!-- Mobile Bottom Navigation -->
   <div class="mobile-nav">
     <button class="active" onclick="showMobileTab('charts', this)">Charts</button>
     <button onclick="showMobileTab('signals', this)">Signals</button>
@@ -257,17 +247,10 @@
           </div>
         `).join('');
 
-        const now = Math.floor(Date.now() / 1000);
-        const base = data.spot_ltp;
-        candleSeries.setData([
-          { time: now - 300, open: base - 20, high: base - 5, low: base - 25, close: base - 10 },
-          { time: now - 240, open: base - 10, high: base + 5, low: base - 15, close: base + 2 },
-          { time: now - 180, open: base + 2, high: base + 12, low: base - 8, close: base - 4 },
-          { time: now - 120, open: base - 4, high: base + 10, low: base - 6, close: base + 6 },
-          { time: now - 60, open: base + 6, high: base + 15, low: base, close: base + 12 },
-        ]);
+        if (data.candles && data.candles.length > 0) {
+          candleSeries.setData(data.candles);
+        }
 
-        // పాత Gann లైన్లను తొలగించి కొత్తవి గీయడం
         gannLines.forEach(l => candleSeries.removePriceLine(l));
         gannLines = [];
         if (document.getElementById('chkGann').checked) {
