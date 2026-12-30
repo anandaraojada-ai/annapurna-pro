@@ -15,8 +15,6 @@
       --green: #00C853;
       --red: #FF3B30;
       --gold: #FFB300;
-      --blue: #29B6F6;
-      --purple: #AB47BC;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
     body { background: var(--bg); color: var(--text); height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
@@ -55,6 +53,10 @@
       background: #0F141D; border-bottom: 1px solid var(--border);
       padding: 6px 12px; font-size: 12px; line-height: 1.5;
       display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+    }
+    .live-dot {
+      display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+      background: var(--green); margin-right: 4px;
     }
 
     .main { flex: 1; display: grid; grid-template-columns: 1fr 310px; overflow: hidden; }
@@ -146,7 +148,7 @@
         <div id="chainBox"></div>
       </div>
       <div class="card" id="signalCard">
-        <h4>తాజా ట్రేడింగ్ సిగ్నల్స్</h4>
+        <h4>తాజా ట్రేడింగ్ సిగ్నల్స్ (వాచ్‌మ్యాన్)</h4>
         <div id="signalBox"></div>
       </div>
     </div>
@@ -162,6 +164,8 @@
     let currentSymbol = 'NIFTY';
     let chart, candleSeries;
     let gannLines = [];
+    let liveWs = null;
+    let lastCandle = null;
 
     function toggleMenu(id) {
       document.querySelectorAll('.dropdown').forEach(el => {
@@ -216,6 +220,40 @@
       });
     }
 
+    function connectWebSocket(sym) {
+      if (liveWs) {
+        liveWs.close();
+        liveWs = null;
+      }
+      const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+      liveWs = new WebSocket(`${proto}://${location.host}/ws/live/${sym}`);
+      liveWs.onmessage = (event) => {
+        try {
+          const tick = JSON.parse(event.data);
+          if (!tick.ltp) return;
+          const ltpEl = document.getElementById('liveLtp');
+          if (ltpEl) ltpEl.textContent = tick.ltp;
+
+          if (lastCandle && tick.time >= lastCandle.time) {
+            if (tick.time === lastCandle.time) {
+              lastCandle.close = tick.ltp;
+              if (tick.ltp > lastCandle.high) lastCandle.high = tick.ltp;
+              if (tick.ltp < lastCandle.low) lastCandle.low = tick.ltp;
+            } else {
+              lastCandle = {
+                time: tick.time,
+                open: lastCandle.close,
+                high: tick.ltp,
+                low: tick.ltp,
+                close: tick.ltp
+              };
+            }
+            candleSeries.update(lastCandle);
+          }
+        } catch (e) {}
+      };
+    }
+
     async function loadData() {
       try {
         const res = await fetch(`/api/dashboard?symbol=${currentSymbol}`);
@@ -224,7 +262,7 @@
 
         const ind = data.indicators;
         document.getElementById('statusCard').innerHTML = `
-          <span><b>${data.name}</b> | LTP: <b style="color:#FFB300">${data.spot_ltp}</b></span>
+          <span><span class="live-dot"></span><b>${data.name}</b> | LTP: <b id="liveLtp" style="color:#FFB300">${data.spot_ltp}</b></span>
           <span>ట్రెండ్: <b style="color:#00C853">${ind.trend}</b> | 1m OB: <b>${ind.ob_zone}</b></span>
           <span>VWAP: ${ind.vwap} | RSI: ${ind.rsi} (EMA: ${ind.rsi_ema})</span>
           <span>PCR: ${ind.pcr} | GEX: ${ind.gex} | DEX: ${ind.dex}</span>
@@ -249,6 +287,7 @@
 
         if (data.candles && data.candles.length > 0) {
           candleSeries.setData(data.candles);
+          lastCandle = { ...data.candles[data.candles.length - 1] };
         }
 
         gannLines.forEach(l => candleSeries.removePriceLine(l));
@@ -265,6 +304,8 @@
             }));
           });
         }
+
+        connectWebSocket(currentSymbol);
       } catch (err) {
         document.getElementById('statusCard').innerHTML = `<span style="color:#FF3B30">డేటా లోడ్ కాలేదు. మళ్లీ ప్రయత్నిస్తోంది...</span>`;
       }
@@ -272,9 +313,6 @@
 
     initChart();
     loadData();
-    setInterval(() => {
-      if (!document.hidden) loadData();
-    }, 15000);
   </script>
 </body>
 </html>
