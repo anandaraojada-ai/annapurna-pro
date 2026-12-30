@@ -1,0 +1,9 @@
+fastapi
+uvicorn[standard]
+requests
+pandas
+numpy
+pytz
+python-dotenv
+fyers-apiv3
+google-genai
