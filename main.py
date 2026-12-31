@@ -1,322 +1,236 @@
 import asyncio
-import datetime
-import json
+import datetime as dt
 import math
 import os
+import time
+from contextlib import asynccontextmanager
+
 import pytz
 import requests
-from contextlib import asynccontextmanager
-from fastapi import FastAPI, Query, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import FileResponse
 from fyers_apiv3 import fyersModel
-from config import (
-    WATCHLIST, GANN_SPOT_ANGLES, GANN_OPTION_ANGLES,
-    FYERS_CLIENT_ID, FYERS_ACCESS_TOKEN,
-    TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID,
-    SCAN_INTERVAL_SECONDS, ALERT_COOLDOWN_MINUTES
-)
 
-LAST_ALERTS = {}
-RECENT_SIGNALS = []
-LIVE_PRICES = {}  # అన్ని సింబల్స్ తాజా ధరల మెమరీ క్యాష్
+from config import *
 
-def get_fyers_client():
-    if not FYERS_CLIENT_ID or not FYERS_ACCESS_TOKEN:
-        return None
-    try:
-        return fyersModel.FyersModel(
-            client_id=FYERS_CLIENT_ID,
-            token=FYERS_ACCESS_TOKEN,
-            is_async=False,
-            log_path=""
-        )
-    except Exception as e:
-        print(f"Fyers Client Error: {e}")
-        return None
+IST = pytz.timezone("Asia/Kolkata")
+SYMBOLS = {k: v for group in WATCHLIST.values() for k, v in group.items()}
+LAST_PRICE, LAST_ALERTS, SIGNALS, CACHE, QUOTES = {}, {}, [], {}, {}
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
-def resolve_fyers_symbol(raw_symbol: str, roll_day=None) -> str:
-    if "{yy}" not in raw_symbol:
-        return raw_symbol
-    ist = pytz.timezone('Asia/Kolkata')
-    now = datetime.datetime.now(ist)
-    year = now.year
-    month = now.month
-    if roll_day and now.day >= roll_day:
-        month += 1
-        if month > 12:
-            month = 1
-            year += 1
-    yy = str(year)[-2:]
-    mon = datetime.date(year, month, 1).strftime("%b").upper()
-    return raw_symbol.replace("{yy}", yy).replace("{mon}", mon)
+fyers = (fyersModel.FyersModel(client_id=FYERS_CLIENT_ID, token=FYERS_ACCESS_TOKEN,
+                               is_async=False, log_path="")
+         if FYERS_CLIENT_ID and FYERS_ACCESS_TOKEN else None)
 
-def get_live_ltp(fyers, fyers_symbol: str):
-    if not fyers:
-        return None
-    try:
-        res = fyers.quotes(data={"symbols": fyers_symbol})
-        if res.get("s") == "ok" and res.get("d"):
-            v = res["d"][0].get("v", {})
-            lp = float(v.get("lp", 0))
-            if lp > 0:
-                LIVE_PRICES[fyers_symbol] = lp
-                return lp
-    except Exception as e:
-        print(f"Quotes Error ({fyers_symbol}): {e}")
-    return LIVE_PRICES.get(fyers_symbol)
+def now_ist():
+    return dt.datetime.now(IST)
 
-def get_live_candles(fyers, fyers_symbol: str, resolution: str = "5"):
-    if not fyers:
-        return []
-    try:
-        ist = pytz.timezone('Asia/Kolkata')
-        today = datetime.datetime.now(ist).strftime("%Y-%m-%d")
-        past_date = (datetime.datetime.now(ist) - datetime.timedelta(days=5)).strftime("%Y-%m-%d")
-        data = {
-            "symbol": fyers_symbol,
-            "resolution": resolution,
-            "date_format": "1",
-            "range_from": past_date,
-            "range_to": today,
-            "cont_flag": "1"
-        }
-        res = fyers.history(data=data)
-        if res.get("s") == "ok" and res.get("candles"):
-            return [
-                {
-                    "time": int(c[0]),
-                    "open": float(c[1]),
-                    "high": float(c[2]),
-                    "low": float(c[3]),
-                    "close": float(c[4])
-                }
-                for c in res["candles"][-120:]
-            ]
-    except Exception as e:
-        print(f"History Error ({fyers_symbol}): {e}")
-    return []
+def fyers_symbol(info):
+    d = now_ist().date()
+    if info["roll_day"] and d.day > info["roll_day"]:
+        d = d.replace(day=1) + dt.timedelta(days=32)
+    return info["fyers_spot"].format(yy=d.strftime("%y"), mon=d.strftime("%b").upper())
 
-def is_market_open(category: str = "Indexes") -> bool:
-    ist = pytz.timezone('Asia/Kolkata')
-    now = datetime.datetime.now(ist)
-    if now.weekday() >= 5:
+def is_open(info):
+    n = now_ist()
+    if n.weekday() >= 5 or n.date().isoformat() in HOLIDAYS:
         return False
-    t = now.time()
-    if category == "MCX":
-        return datetime.time(9, 0) <= t <= datetime.time(23, 55)
-    return datetime.time(9, 15) <= t <= datetime.time(15, 30)
+    start, end = info["hours"]
+    return start <= n.strftime("%H:%M") <= end
 
-def get_symbol_info(sym: str):
-    for cat, items in WATCHLIST.items():
-        if sym in items:
-            return cat, items[sym]
-    return "Indexes", WATCHLIST["Indexes"]["NIFTY"]
+def gann_levels(price, step, angles):
+    root = math.sqrt(price)
+    out = {"support": [], "resistance": []}
+    for a in angles:
+        f = a / 180 * step
+        out["resistance"].append({"angle": f"{a}°", "price": round((root + f) ** 2, 2)})
+        if root > f:
+            out["support"].append({"angle": f"{a}°", "price": round((root - f) ** 2, 2)})
+    return out
 
-def calculate_gann_levels(base_price: float, step: float = 1.0, is_option: bool = False):
-    angles = GANN_OPTION_ANGLES if is_option else GANN_SPOT_ANGLES
-    root = math.sqrt(base_price)
-    levels = {"support": [], "resistance": []}
-    for angle in angles:
-        factor = (angle / 180.0) * step
-        levels["resistance"].append({
-            "angle": f"{angle}°",
-            "price": round((root + factor) ** 2, 2)
-        })
-        if root - factor > 0:
-            levels["support"].append({
-                "angle": f"{angle}°",
-                "price": round((root - factor) ** 2, 2)
-            })
-    return levels
+def call(method, data):
+    if not fyers:
+        raise RuntimeError("FYERS_CLIENT_ID / FYERS_ACCESS_TOKEN సెట్ చేయలేదు")
+    res = getattr(fyers, method)(data=data)
+    if res.get("s") != "ok":
+        raise RuntimeError(f"FYERS {method}: {res.get('message', 'error')}")
+    return res
 
-def send_telegram_alert(text: str):
-    if not TELEGRAM_BOT_TOKEN or not TELEGRAM_CHAT_ID:
-        print(f"[Telegram Mock] {text}")
+def get_quotes(symbols):
+    res = call("quotes", {"symbols": ",".join(symbols)})
+    return {d["n"]: d["v"] for d in res["d"] if d.get("v", {}).get("lp")}
+
+def get_quote(fsym):
+    """2 సెకన్ల cache: ఎంతమంది చూసినా FYERSకు ఒకే request. పాత ధర ఎప్పుడూ చూపదు."""
+    hit = QUOTES.get(fsym)
+    if hit and time.time() - hit[0] < 2:
+        return hit[1]
+    q = get_quotes([fsym]).get(fsym)
+    if not q:
+        raise RuntimeError(f"{fsym} ధర దొరకలేదు")
+    QUOTES[fsym] = (time.time(), q)
+    return q
+
+def day_stats(candles):
+    """చివరి రోజు VWAP (volume ఉంటేనే), దాని ముందు ట్రేడింగ్ రోజు PDH/PDL."""
+    days = {}
+    for c in candles:
+        days.setdefault(dt.datetime.fromtimestamp(c[0], IST).date(), []).append(c)
+    order = sorted(days)
+    today = days[order[-1]] if order else []
+    prev = days[order[-2]] if len(order) > 1 else []
+    vol = sum(c[5] for c in today)
+    return {"vwap": round(sum((c[2] + c[3] + c[4]) / 3 * c[5] for c in today) / vol, 2) if vol else None,
+            "pdh": max((c[2] for c in prev), default=None),
+            "pdl": min((c[3] for c in prev), default=None)}
+
+def send_telegram(text):
+    if not (TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID):
+        print("[Telegram లేదు]", text)
         return
     try:
-        url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
-        requests.post(url, json={
-            "chat_id": TELEGRAM_CHAT_ID,
-            "text": text,
-            "parse_mode": "HTML"
-        }, timeout=10)
-    except Exception as e:
-        print(f"Telegram Error: {e}")
+        requests.post(f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage",
+                      json={"chat_id": TELEGRAM_CHAT_ID, "text": text}, timeout=10).raise_for_status()
+    except requests.RequestException as e:
+        print("Telegram Error:", type(e).__name__)
 
-def check_symbol_signal(fyers, category: str, symbol: str):
-    """బ్యాక్‌గ్రౌండ్ వాచ్‌మ్యాన్: Gann లెవెల్స్ వద్ద ధర ఉంటే Telegram అలర్ట్ పంపుతుంది"""
-    if not is_market_open(category):
+def scan():
+    """స్పాట్ ధర Gann లెవెల్ దాటినప్పుడు అలర్ట్ (ఇది BUY సిఫార్సు కాదు)."""
+    active = {fyers_symbol(i): (k, i) for k, i in SYMBOLS.items() if is_open(i)}
+    if not active:
         return
-    _, info = get_symbol_info(symbol)
-    now = datetime.datetime.now(pytz.timezone('Asia/Kolkata'))
-    last_time = LAST_ALERTS.get(symbol)
-    if last_time and (now - last_time).total_seconds() < ALERT_COOLDOWN_MINUTES * 60:
-        return
+    for fsym, q in get_quotes(active).items():
+        key, info = active[fsym]
+        price, base = q["lp"], q.get("prev_close_price")
+        last = LAST_PRICE.get(key)
+        if not base or last is None or last[0] != now_ist().date():
+            LAST_PRICE[key] = (now_ist().date(), price)
+            continue
+        LAST_PRICE[key] = (now_ist().date(), price)
+        levels = gann_levels(base, info["gann_spot_step"], GANN_SPOT_ANGLES)
+        for side, items in levels.items():
+            for lvl in items:
+                p = lvl["price"]
+                up = side == "resistance" and last[1] < p <= price
+                down = side == "support" and last[1] > p >= price
+                tag = (key, side, lvl["angle"])
+                if (up or down) and time.time() - LAST_ALERTS.get(tag, 0) >= ALERT_COOLDOWN_MINUTES * 60:
+                    LAST_ALERTS[tag] = time.time()
+                    text = (f"{info['name']}: {price} — Gann {lvl['angle']} {p} "
+                            + ("పైకి దాటింది" if up else "కిందికి దాటింది"))
+                    SIGNALS.insert(0, {"symbol": key, "up": up, "text": text,
+                                       "time": now_ist().strftime("%d-%m %I:%M %p")})
+                    del SIGNALS[30:]
+                    send_telegram(text)
 
-    fyers_sym = resolve_fyers_symbol(info["fyers_spot"], info.get("roll_day"))
-    ltp = get_live_ltp(fyers, fyers_sym)
-    if not ltp or ltp <= 0:
-        return
-
-    gann = calculate_gann_levels(ltp, info["gann_spot_step"], is_option=False)
-    atm = round(ltp / info["strike_step"]) * info["strike_step"]
-    sl_min, sl_max = info["sl_points"]
-
-    # Gann 90° సపోర్ట్ లేదా రెసిస్టెన్స్‌కు 0.15% దగ్గరగా ఉంటే అలర్ట్
-    sup_90 = gann["support"][0]["price"] if gann["support"] else 0
-    res_90 = gann["resistance"][0]["price"] if gann["resistance"] else 0
-
-    if sup_90 > 0 and abs(ltp - sup_90) / ltp <= 0.0015:
-        msg = (
-            f"🔔 <b>అన్నపూర్ణ వాచ్‌మ్యాన్ అలర్ట్ (SUPPORT)</b>\n"
-            f"సింబల్: <b>{info['name']}</b> ({fyers_sym})\n"
-            f"LTP: <b>{ltp}</b> | Gann 90° Support: {sup_90}\n"
-            f"సూచించిన స్ట్రైక్: <b>{symbol} {atm} CE</b> (ATM)\n"
-            f"స్టాప్-లాస్: {sl_min}-{sl_max} పాయింట్లు\n"
-            f"సమయం: {now.strftime('%I:%M %p')}"
-        )
-        send_telegram_alert(msg)
-        LAST_ALERTS[symbol] = now
-        RECENT_SIGNALS.insert(0, {
-            "symbol": symbol,
-            "action": "WATCHMAN — CE WATCH",
-            "strike": f"{symbol} {atm} CE",
-            "entry": f"{ltp} (Spot)",
-            "sl": f"{sl_min}-{sl_max} pts",
-            "target": f"RES 90°: {res_90}",
-            "reason": "Gann 90° సపోర్ట్ దగ్గరకు వచ్చింది",
-            "time": now.strftime("%I:%M %p")
-        })
-        if len(RECENT_SIGNALS) > 10:
-            RECENT_SIGNALS.pop()
-
-async def background_scanner():
-    print("🚀 అన్నపూర్ణ లైవ్ వాచ్‌మ్యాన్ (Telegram Scanner) ప్రారంభమైంది!")
+async def scanner():
     while True:
         try:
-            fyers = get_fyers_client()
             if fyers:
-                for cat, items in WATCHLIST.items():
-                    if is_market_open(cat):
-                        for sym in items.keys():
-                            await asyncio.to_thread(check_symbol_signal, fyers, cat, sym)
-                            await asyncio.sleep(2)
+                await asyncio.to_thread(scan)
         except Exception as e:
-            print(f"Scanner Error: {e}")
+            print("Scanner Error:", e)
         await asyncio.sleep(SCAN_INTERVAL_SECONDS)
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
-    task = asyncio.create_task(background_scanner())
+async def lifespan(app):
+    task = asyncio.create_task(scanner())
     yield
     task.cancel()
 
 app = FastAPI(title="Annapurna Trading Pro", lifespan=lifespan)
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
+def rsi_series(closes, n=14):
+    if len(closes) <= n:
+        return []
+    diffs = [b - a for a, b in zip(closes, closes[1:])]
+    gain = sum(max(d, 0) for d in diffs[:n]) / n
+    loss = sum(max(-d, 0) for d in diffs[:n]) / n
+    out = []
+    for d in [None] + diffs[n:]:
+        if d is not None:
+            gain = (gain * (n - 1) + max(d, 0)) / n
+            loss = (loss * (n - 1) + max(-d, 0)) / n
+        out.append(100 - 100 / (1 + gain / loss) if loss else 100.0)
+    return out
+
+def build(key, info):
+    fsym = fyers_symbol(info)
+    quote = get_quote(fsym)
+    today = now_ist().date()
+    candles = call("history", {"symbol": fsym, "resolution": "1", "date_format": "1",
+                               "range_from": str(today - dt.timedelta(days=5)),
+                               "range_to": str(today), "cont_flag": "1"})["candles"]
+    rsi = rsi_series([c[4] for c in candles])
+    ema = None
+    for r in rsi:
+        ema = r if ema is None else ema + (r - ema) * 2 / 15
+    chain, pcr, opt = [], None, None
+    try:
+        raw = call("optionchain", {"symbol": fsym, "strikecount": 10, "timestamp": ""})["data"]["optionsChain"]
+        rows = {}
+        for o in raw:
+            side = o.get("option_type")
+            if side in ("CE", "PE"):
+                rows.setdefault(o["strike_price"], {})[side] = o
+        chain = [{"strike": s, "ce_oi": r.get("CE", {}).get("oi", 0), "pe_oi": r.get("PE", {}).get("oi", 0),
+                  "ce_chg": r.get("CE", {}).get("oich", 0), "pe_chg": r.get("PE", {}).get("oich", 0)}
+                 for s, r in sorted(rows.items())]
+        ce_total = sum(r["ce_oi"] for r in chain)
+        pcr = round(sum(r["pe_oi"] for r in chain) / ce_total, 2) if ce_total else None
+        if rows:
+            atm = min(rows, key=lambda s: abs(s - quote["lp"]))
+            ltp = rows[atm].get("CE", {}).get("ltp")
+            if ltp:
+                opt = {"strike": atm, "ltp": ltp,
+                       "levels": gann_levels(ltp, info["gann_opt_step"], GANN_OPTION_ANGLES)}
+    except Exception as e:
+        print("Option chain:", e)
+    base = quote.get("prev_close_price") or quote["lp"]
+    return {"symbol": key, "name": info["name"], "ltp": quote["lp"], "candles": candles[-750:], **day_stats(candles),
+            "rsi": round(rsi[-1], 1) if rsi else None, "rsi_ema": round(ema, 1) if ema else None,
+            "pcr": pcr, "gann": gann_levels(base, info["gann_spot_step"], GANN_SPOT_ANGLES),
+            "option": opt, "chain": chain, "open": is_open(info),
+            "updated": now_ist().strftime("%I:%M:%S %p")}
+
 @app.get("/")
-async def serve_ui():
-    return FileResponse(os.path.join(os.path.dirname(__file__), "index.html"))
+def home():
+    return FileResponse(os.path.join(BASE_DIR, "index.html"))
 
 @app.get("/academy")
-async def serve_academy():
-    return FileResponse(os.path.join(os.path.dirname(__file__), "gann_academy.html"))
+def academy():
+    path = os.path.join(BASE_DIR, "gann_academy.html")
+    if not os.path.exists(path):
+        raise HTTPException(404, "gann_academy.html లేదు")
+    return FileResponse(path)
+
+@app.get("/api/quote")
+def live_quote(symbol: str = "NIFTY"):
+    info = SYMBOLS.get(symbol)
+    if not info:
+        raise HTTPException(404, "తెలియని సింబల్")
+    try:
+        ltp = get_quote(fyers_symbol(info))["lp"]
+    except Exception as e:
+        raise HTTPException(503, str(e))
+    now = int(time.time())
+    return {"ltp": ltp, "time": now - now % 60, "open": is_open(info)}
 
 @app.get("/health")
-async def health():
-    return {"status": "alive", "app": "Annapurna Pro", "watchman": "running"}
-
-@app.get("/api/watchlist")
-async def get_watchlist():
-    return WATCHLIST
+def health():
+    return {"status": "alive", "fyers_configured": bool(fyers)}
 
 @app.get("/api/dashboard")
-async def get_dashboard(symbol: str = Query("NIFTY")):
-    _, info = get_symbol_info(symbol)
-    fyers_sym = resolve_fyers_symbol(info["fyers_spot"], info.get("roll_day"))
-    fyers = get_fyers_client()
-    live_ltp = get_live_ltp(fyers, fyers_sym)
-    candles = get_live_candles(fyers, fyers_sym, resolution="5")
-
-    demo_prices = {
-        "NIFTY": 24520.50, "BANKNIFTY": 52140.20, "SENSEX": 80610.15,
-        "CRUDEOIL": 6240.00, "NATURALGAS": 215.40, "RELIANCE": 2485.10
-    }
-    spot_ltp = live_ltp if (live_ltp and live_ltp > 0) else demo_prices.get(symbol, 24500.0)
-    data_source = "LIVE (FYERS)" if (live_ltp and live_ltp > 0) else "DEMO (టోకెన్ చెక్ చేయండి)"
-    opt_ltp = 135.0
-    atm_strike = round(spot_ltp / info["strike_step"]) * info["strike_step"]
-
-    spot_gann = calculate_gann_levels(spot_ltp, info["gann_spot_step"], is_option=False)
-    opt_gann = calculate_gann_levels(opt_ltp, info["gann_opt_step"], is_option=True)
-
-    t1_res = opt_gann["resistance"][0]
-    t2_res = opt_gann["resistance"][1]
-
-    return {
-        "symbol": symbol,
-        "name": f"{info['name']} [{data_source}]",
-        "fyers_symbol": fyers_sym,
-        "spot_ltp": spot_ltp,
-        "candles": candles,
-        "atm_strike": atm_strike,
-        "sl_points": info["sl_points"],
-        "spot_gann": spot_gann,
-        "opt_gann": opt_gann,
-        "indicators": {
-            "trend": "BULLISH",
-            "vwap": round(spot_ltp - (info["strike_step"] * 0.5), 2),
-            "pdh": round(spot_ltp + (info["strike_step"] * 1.5), 2),
-            "pdl": round(spot_ltp - (info["strike_step"] * 1.5), 2),
-            "ob_zone": f"{round(spot_ltp - 25)} - {round(spot_ltp - 10)}",
-            "rsi": 58.4,
-            "rsi_ema": 54.1,
-            "pcr": 1.15,
-            "gex": "+12.4K (Positive)",
-            "dex": "+1.15 (Bullish Bias)",
-        },
-        "option_chain": [
-            {"strike": atm_strike - info["strike_step"], "ce_oi": 12, "pe_oi": 38, "chg_oi": "+8.2K"},
-            {"strike": atm_strike, "ce_oi": 24, "pe_oi": 45, "chg_oi": "+14.5K"},
-            {"strike": atm_strike + info["strike_step"], "ce_oi": 42, "pe_oi": 19, "chg_oi": "-4.1K"},
-        ],
-        "signals": RECENT_SIGNALS or [
-            {
-                "symbol": symbol,
-                "action": f"{data_source} — WATCHMAN READY",
-                "strike": f"{symbol} {atm_strike} CE",
-                "entry": f"{opt_ltp}",
-                "sl": f"{round(opt_ltp - info['sl_points'][0], 2)} ({info['sl_points'][0]} pts)",
-                "target": f"T1: {t1_res['price']} ({t1_res['angle']}) | T2: {t2_res['price']} ({t2_res['angle']})",
-                "reason": f"Gann సపోర్ట్ + 1m OB | Symbol: {fyers_sym}",
-                "time": datetime.datetime.now(pytz.timezone('Asia/Kolkata')).strftime("%I:%M %p")
-            }
-        ]
-    }
-
-@app.websocket("/ws/live/{symbol}")
-async def websocket_live(websocket: WebSocket, symbol: str):
-    """జీరో-ల్యాగ్ కోసం ప్రతి 1 సెకనుకు WebSocket ద్వారా లైవ్ ధర & క్యాండిల్ అప్‌డేట్ పంపుతుంది"""
-    await websocket.accept()
-    _, info = get_symbol_info(symbol)
-    fyers_sym = resolve_fyers_symbol(info["fyers_spot"], info.get("roll_day"))
-    fyers = get_fyers_client()
-    try:
-        while True:
-            if fyers:
-                ltp = await asyncio.to_thread(get_live_ltp, fyers, fyers_sym)
-                if ltp and ltp > 0:
-                    now_ts = int(datetime.datetime.now(pytz.timezone('Asia/Kolkata')).timestamp())
-                    # 5 నిమిషాల క్యాండిల్ బకెట్ సమయం
-                    candle_time = now_ts - (now_ts % 300)
-                    await websocket.send_text(json.dumps({
-                        "symbol": symbol,
-                        "ltp": ltp,
-                        "time": candle_time
-                    }))
-            await asyncio.sleep(1)
-    except WebSocketDisconnect:
-        print(f"WS disconnected for {symbol}")
-    except Exception as e:
-        print(f"WS Error ({symbol}): {e}")
+def dashboard(symbol: str = "NIFTY"):
+    info = SYMBOLS.get(symbol)
+    if not info:
+        raise HTTPException(404, "తెలియని సింబల్")
+    cached = CACHE.get(symbol)
+    if not cached or time.time() - cached[0] > 10:
+        try:
+            cached = CACHE[symbol] = (time.time(), build(symbol, info))
+        except Exception as e:
+            raise HTTPException(503, str(e))
+    return {**cached[1], "signals": [s for s in SIGNALS if s["symbol"] == symbol]}
