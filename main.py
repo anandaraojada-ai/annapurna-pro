@@ -50,7 +50,8 @@ def gann_levels(price, step, angles):
         if root > f:
             out["support"].append({"angle": f"{a}°", "price": round((root - f) ** 2, 2)})
     return out
-
+def _get_active_token():
+    return (FYERS_ACCESS_TOKEN or "").strip()
 def call(method, data):
     global fyers
     _cid = (FYERS_CLIENT_ID or "").strip()
