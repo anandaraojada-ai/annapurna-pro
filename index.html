@@ -6,24 +6,33 @@
 <title>అన్నపూర్ణ — Gann Pro</title>
 <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
 <style>
-:root{--bg:#0B0E14;--panel:#131822;--line:#232A38;--text:#E6EDF3;--muted:#8B949E;--green:#00C853;--red:#FF3B30;--gold:#FFB300}
+:root{--bg:#0B0E14;--panel:#131822;--line:#232A38;--text:#E6EDF3;--muted:#8B949E;--green:#00C853;--red:#FF3B30;--gold:#FFB300;--blue:#29B6F6}
 *{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,sans-serif}
 body{background:var(--bg);color:var(--text);height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
-header{gap:8px;display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:var(--panel);color:var(--gold)}
-select{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:8px;font-size:15px}
+header{gap:8px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;padding:8px 12px;background:var(--panel);color:var(--gold)}
+.qbtns{display:flex;gap:4px;flex-wrap:wrap}
+.qbtn{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:5px;padding:4px 8px;font-size:11px;cursor:pointer}
+.qbtn.on{background:var(--gold);color:#000;font-weight:700;border-color:var(--gold)}
+select{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px;font-size:13px}
 #status{padding:6px 12px;font-size:12px;line-height:1.6;border-bottom:1px solid var(--line)}
 #status.error{color:var(--red)}
-main{flex:1;min-height:0;display:grid;grid-template-columns:1fr 320px}
+.badge{display:inline-block;padding:1px 6px;border-radius:4px;font-weight:700;font-size:11px;margin-left:4px}
+.b-wtt{background:#00C85333;color:#00E676;border:1px solid #00C853}
+.b-wtb{background:#FF3B3033;color:#FF5252;border:1px solid #FF3B30}
+.b-neu{background:#8B949E22;color:#8B949E;border:1px solid #8B949E}
+main{flex:1;min-height:0;display:grid;grid-template-columns:1fr 340px}
 #chart{min-width:0;min-height:0}
 aside{overflow:auto;padding:10px;background:var(--panel);font-size:12px}
-h4{color:var(--gold);margin:8px 0}
+h4{color:var(--gold);margin:8px 0 4px}
 table{width:100%;border-collapse:collapse;text-align:right}
-td,th{padding:5px 3px;border-bottom:1px solid var(--line)}
-.signal{border-left:3px solid var(--green);padding-left:8px;margin-bottom:8px}
+td,th{padding:4px 3px;border-bottom:1px solid var(--line)}
+tr.res-max td:first-child, tr.res-max td:nth-child(2){background:#FF3B3033;color:#FF8A80;font-weight:700}
+tr.sup-max td:nth-child(4), tr.sup-max td:nth-child(5){background:#00C85333;color:#69F0AE;font-weight:700}
+.signal{border-left:3px solid var(--green);padding-left:8px;margin-bottom:8px;line-height:1.4}
 .signal.down{border-color:var(--red)}
 small{color:var(--muted)}
-header a{color:var(--gold);text-decoration:none}
-#toggles{display:flex;flex-wrap:wrap;gap:12px;padding:4px 12px;font-size:12px}
+header a{color:var(--gold);text-decoration:none;font-size:13px}
+#toggles{display:flex;flex-wrap:wrap;gap:12px;padding:4px 12px;font-size:12px;background:#0F141E;border-bottom:1px solid var(--line)}
 nav{display:none;background:var(--panel);padding-bottom:env(safe-area-inset-bottom)}
 nav button{flex:1;padding:14px;background:none;border:0;color:var(--muted)}
 nav button.on{color:var(--gold);font-weight:700}
@@ -39,12 +48,25 @@ nav button.on{color:var(--gold);font-weight:700}
 </head>
 <body data-tab="chart">
 <header>
-  <b>అన్నపూర్ణ</b>
-  <a href="/academy">విద్యాలయం</a>
+  <div style="display:flex;align-items:center;gap:10px">
+    <b>అన్నపూర్ణ</b>
+    <a href="/academy">విద్యాలయం</a>
+    <a href="/token">టోకెన్</a>
+  </div>
+  <div class="qbtns">
+    <button class="qbtn on" data-sym="NIFTY">NIFTY</button>
+    <button class="qbtn" data-sym="BANKNIFTY">BANKNIFTY</button>
+    <button class="qbtn" data-sym="SENSEX">SENSEX</button>
+    <button class="qbtn" data-sym="CRUDEOIL">CRUDE OIL</button>
+    <button class="qbtn" data-sym="NATURALGAS">NATURAL GAS</button>
+  </div>
   <select id="symbol" aria-label="సింబల్">
-    <option value="NIFTY">NIFTY 50</option><option value="BANKNIFTY">BANK NIFTY</option>
-    <option value="SENSEX">SENSEX</option><option value="CRUDEOIL">CRUDE OIL</option>
-    <option value="NATURALGAS">NATURAL GAS</option><option value="RELIANCE">RELIANCE</option>
+    <option value="NIFTY">NIFTY 50</option>
+    <option value="BANKNIFTY">BANK NIFTY</option>
+    <option value="SENSEX">SENSEX</option>
+    <option value="CRUDEOIL">CRUDE OIL</option>
+    <option value="NATURALGAS">NATURAL GAS</option>
+    <option value="RELIANCE">RELIANCE</option>
   </select>
 </header>
 <div id="status">లోడ్ అవుతోంది...</div>
@@ -52,13 +74,15 @@ nav button.on{color:var(--gold);font-weight:700}
   <label><input type="checkbox" id="gann" checked> Gann</label>
   <label><input type="checkbox" id="vwap" checked> VWAP</label>
   <label><input type="checkbox" id="pd"> PDH/PDL</label>
+  <label><input type="checkbox" id="cpr"> Daily CPR</label>
+  <label><input type="checkbox" id="ob"> 1m OB</label>
   <label><input type="checkbox" id="vol" checked> Volume</label>
 </div>
 <main>
   <div id="chart"></div>
   <aside>
-    <section id="signalBox"><h4>Gann అలర్ట్స్</h4><div id="signals"></div></section>
-    <section id="chainBox"><h4>Option chain (OI / మార్పు)</h4><div id="chain"></div></section>
+    <section id="signalBox"><h4>Gann & Buy/Sell అలర్ట్స్</h4><div id="signals"></div></section>
+    <section id="chainBox"><h4>Option chain <span id="wttBadge"></span></h4><div id="chain"></div></section>
   </aside>
 </main>
 <nav>
@@ -92,6 +116,14 @@ function clearData() {
   $('signals').innerHTML = $('chain').innerHTML = '';
 }
 
+function setSymbol(sym) {
+  $('symbol').value = sym;
+  document.querySelectorAll('.qbtn').forEach(b => b.classList.toggle('on', b.dataset.sym === sym));
+  clearData();
+  $('status').textContent = 'లోడ్ అవుతోంది...';
+  load();
+}
+
 async function load() {
   if (busy || document.hidden) return;
   busy = true;
@@ -118,11 +150,16 @@ function render(d) {
   const v = x => x ?? '—';
   $('status').className = '';
   data = d;
-  $('status').innerHTML = `<b>${d.name}</b> <b id="ltp">${d.ltp}</b> | RSI ${v(d.rsi)} (EMA ${v(d.rsi_ema)}) | PCR ${v(d.pcr)}<br>
-    <small>${d.open ? 'మార్కెట్ ఓపెన్' : 'మార్కెట్ క్లోజ్'} · ${d.updated}` +
-    (d.option ? ` · ATM ${d.option.strike} CE ${d.option.ltp}, 90° పైన ${d.option.levels.resistance[0].price}` : '') + '</small>';
+  const wClass = d.wtt_wtb === 'WTT' ? 'b-wtt' : (d.wtt_wtb === 'WTB' ? 'b-wtb' : 'b-neu');
+  const wText = d.wtt_wtb === 'WTT' ? 'WTT (Bullish)' : (d.wtt_wtb === 'WTB' ? 'WTB (Bearish)' : 'NEUTRAL');
+  const optLine = d.option
+    ? ` · ATM ${d.option.strike} CE <b>${v(d.option.ce_ltp)}</b> (SL ${v(d.option.ce_sl)}, Tgt ${v(d.option.levels?.resistance?.[0]?.price)}) | PE <b>${v(d.option.pe_ltp)}</b> (SL ${v(d.option.pe_sl)}, Tgt ${v(d.option.pe_levels?.resistance?.[0]?.price)})`
+    : '';
+  $('status').innerHTML = `<b>${d.name}</b> <b id="ltp">${d.ltp}</b> | RSI ${v(d.rsi)} (EMA ${v(d.rsi_ema)}) | PCR ${v(d.pcr)} <span class="badge ${wClass}">${wText}</span><br>
+    <small>${d.open ? 'మార్కెట్ ఓపెన్' : 'మార్కెట్ క్లోజ్'} · ${d.updated}${optLine}</small>`;
+  $('wttBadge').innerHTML = `<span class="badge ${wClass}">${wText}</span>`;
+
   if (series) {
-    // 19800 సెకన్లు = IST
     series.setData(d.candles.map(c => ({ time: c[0] + 19800, open: c[1], high: c[2], low: c[3], close: c[4] })));
     const c = d.candles.at(-1);
     last = c ? { time: c[0] + 19800, open: c[1], high: c[2], low: c[3], close: c[4] } : null;
@@ -132,10 +169,18 @@ function render(d) {
   $('signals').innerHTML = d.signals.map(s =>
     `<div class="signal ${s.up ? '' : 'down'}">${s.text}<br><small>${s.time}</small></div>`).join('')
     || '<small>ఇంకా అలర్ట్స్ లేవు</small>';
-  $('chain').innerHTML = d.chain.length
-    ? '<table><tr><th>CE OI</th><th>మార్పు</th><th>Strike</th><th>PE OI</th><th>మార్పు</th></tr>' +
-      d.chain.map(r => `<tr><td>${r.ce_oi}</td><td>${r.ce_chg}</td><th>${r.strike}</th><td>${r.pe_oi}</td><td>${r.pe_chg}</td></tr>`).join('') + '</table>'
-    : '<small>ఈ సింబల్‌కు option chain రాలేదు</small>';
+
+  if (d.chain.length) {
+    const maxCe = Math.max(...d.chain.map(r => r.ce_oi));
+    const maxPe = Math.max(...d.chain.map(r => r.pe_oi));
+    $('chain').innerHTML = '<table><tr><th>CE OI</th><th>మార్పు</th><th>Strike</th><th>PE OI</th><th>మార్పు</th></tr>' +
+      d.chain.map(r => {
+        const cls = (r.ce_oi === maxCe && maxCe > 0 ? 'res-max ' : '') + (r.pe_oi === maxPe && maxPe > 0 ? 'sup-max' : '');
+        return `<tr class="${cls.trim()}"><td>${r.ce_oi}</td><td>${r.ce_chg}</td><th>${r.strike}</th><td>${r.pe_oi}</td><td>${r.pe_chg}</td></tr>`;
+      }).join('') + '</table>';
+  } else {
+    $('chain').innerHTML = '<small>ఈ సింబల్‌కు option chain రాలేదు</small>';
+  }
 }
 
 function draw() {
@@ -150,6 +195,16 @@ function draw() {
   add('vwap', data.vwap, 'VWAP', '#FFB300');
   add('pd', data.pdh, 'PDH', '#29B6F6');
   add('pd', data.pdl, 'PDL', '#AB47BC');
+  if (data.cpr) {
+    add('cpr', data.cpr.tc, 'CPR TC', '#26A69A');
+    add('cpr', data.cpr.p, 'CPR P', '#80CBC4');
+    add('cpr', data.cpr.bc, 'CPR BC', '#26A69A');
+  }
+  if (data.ob) {
+    const col = data.ob.type === 'BULL' ? '#00E676' : '#FF5252';
+    add('ob', data.ob.high, `1m OB H (${data.ob.type})`, col);
+    add('ob', data.ob.low, `1m OB L (${data.ob.type})`, col);
+  }
   volume.setData($('vol').checked ? data.candles.map(c => ({ time: c[0] + 19800, value: c[5],
     color: c[4] >= c[1] ? '#00C85355' : '#FF3B3055' })) : []);
 }
@@ -179,7 +234,8 @@ async function tick() {
 }
 
 $('toggles').onchange = draw;
-$('symbol').onchange = () => { clearData(); $('status').textContent = 'లోడ్ అవుతోంది...'; load(); };
+$('symbol').onchange = () => setSymbol($('symbol').value);
+document.querySelectorAll('.qbtn').forEach(b => b.onclick = () => setSymbol(b.dataset.sym));
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   document.body.dataset.tab = b.dataset.tab;
   document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
