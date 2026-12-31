@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse
 from fyers_apiv3 import fyersModel
 
 from config import *
-
+from token_manager import router as token_router, get_active_token
 IST = pytz.timezone("Asia/Kolkata")
 SYMBOLS = {k: v for group in WATCHLIST.values() for k, v in group.items()}
 LAST_PRICE, LAST_ALERTS, SIGNALS, CACHE, QUOTES = {}, {}, [], {}, {}
@@ -52,8 +52,12 @@ def gann_levels(price, step, angles):
     return out
 
 def call(method, data):
-    if not fyers:
-        raise RuntimeError("FYERS_CLIENT_ID / FYERS_ACCESS_TOKEN సెట్ చేయలేదు")
+    global fyers
+    _cid = (FYERS_CLIENT_ID or "").strip()
+    _tok = _get_active_token()
+    if not (_cid and _tok):
+        raise RuntimeError("FYERS టోకెన్ సెట్ చేయలేదు (/token చేసి పెట్టండి)")
+    fyers = fyersModel.FyersModel(client_id=_cid, token=_tok, is_async=False, log_path="")
     res = getattr(fyers, method)(data=data)
     if res.get("s") != "ok":
         raise RuntimeError(f"FYERS {method}: {res.get('message', 'error')}")
@@ -142,6 +146,7 @@ async def lifespan(app):
     task.cancel()
 
 app = FastAPI(title="Annapurna Trading Pro", lifespan=lifespan)
+app.include_router(token_router)
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 def rsi_series(closes, n=14):
