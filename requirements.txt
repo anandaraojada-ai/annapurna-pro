@@ -7,3 +7,4 @@ pytz
 python-dotenv
 fyers-apiv3
 google-genai
+python-multipart
