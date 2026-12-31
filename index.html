@@ -1,318 +1,193 @@
 <!DOCTYPE html>
 <html lang="te">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>అన్నపూర్ణ (Annapurna) — Gann & SMC Pro</title>
-  <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
-  <style>
-    :root {
-      --bg: #0B0E14;
-      --panel: #131822;
-      --border: #232A38;
-      --text: #E6EDF3;
-      --muted: #8B949E;
-      --green: #00C853;
-      --red: #FF3B30;
-      --gold: #FFB300;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
-    body { background: var(--bg); color: var(--text); height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
-
-    .topbar {
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--border);
-      gap: 6px; flex-wrap: nowrap;
-    }
-    .brand { font-weight: 700; color: var(--gold); font-size: 16px; white-space: nowrap; }
-    .controls { display: flex; align-items: center; gap: 6px; position: relative; }
-    .btn {
-      background: #1C2331; color: var(--text); border: 1px solid var(--border);
-      padding: 6px 8px; border-radius: 6px; font-size: 12px; cursor: pointer; white-space: nowrap;
-      text-decoration: none;
-    }
-    .btn:hover, .btn.active { border-color: var(--gold); color: var(--gold); }
-
-    .dropdown {
-      display: none; position: absolute; top: 38px; right: 0;
-      background: var(--panel); border: 1px solid var(--border);
-      border-radius: 8px; padding: 10px; min-width: 220px; max-width: 90vw; max-height: 70vh; overflow-y: auto;
-      z-index: 1000; box-shadow: 0 8px 24px rgba(0,0,0,0.6);
-    }
-    .dropdown.show { display: block; }
-    .dropdown label {
-      display: flex; align-items: center; gap: 8px; padding: 6px 4px;
-      font-size: 13px; cursor: pointer; border-bottom: 1px solid #1C2331;
-    }
-    .dropdown label:last-child { border-bottom: none; }
-    .sym-group { font-size: 11px; color: var(--gold); margin-top: 6px; margin-bottom: 2px; font-weight: 600; }
-    .sym-item { padding: 6px 8px; cursor: pointer; border-radius: 4px; font-size: 13px; }
-    .sym-item:hover { background: #1F2937; }
-
-    .status-strip {
-      background: #0F141D; border-bottom: 1px solid var(--border);
-      padding: 6px 12px; font-size: 12px; line-height: 1.5;
-      display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
-    }
-    .live-dot {
-      display: inline-block; width: 8px; height: 8px; border-radius: 50%;
-      background: var(--green); margin-right: 4px;
-    }
-
-    .main { flex: 1; display: grid; grid-template-columns: 1fr 310px; overflow: hidden; }
-    .charts-area { display: flex; flex-direction: column; padding: 6px; overflow: hidden; }
-    .chart-box {
-      flex: 1; background: var(--panel); border: 1px solid var(--border);
-      border-radius: 8px; position: relative; overflow: hidden;
-    }
-    .sidebar {
-      background: var(--panel); border-left: 1px solid var(--border);
-      padding: 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px;
-    }
-    .card {
-      background: #0F141D; border: 1px solid var(--border);
-      border-radius: 8px; padding: 10px; font-size: 12px;
-    }
-    .card h4 { color: var(--gold); margin-bottom: 6px; font-size: 13px; }
-    .oi-row { display: flex; justify-content: space-between; align-items: center; margin: 4px 0; }
-
-    .mobile-nav { display: none; background: var(--panel); border-top: 1px solid var(--border); }
-    .mobile-nav button {
-      flex: 1; padding: 10px 4px; background: none; border: none;
-      color: var(--muted); font-size: 12px; cursor: pointer;
-    }
-    .mobile-nav button.active { color: var(--gold); font-weight: 700; }
-
-    @media (max-width: 768px) {
-      .main { grid-template-columns: 1fr; }
-      .sidebar { display: none; }
-      .sidebar.mobile-show { display: flex; position: absolute; inset: 48px 0 42px 0; z-index: 50; }
-      .mobile-nav { display: flex; }
-      .brand { font-size: 14px; }
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>అన్నపూర్ణ — Gann Pro</title>
+<script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+:root{--bg:#0B0E14;--panel:#131822;--line:#232A38;--text:#E6EDF3;--muted:#8B949E;--green:#00C853;--red:#FF3B30;--gold:#FFB300}
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,sans-serif}
+body{background:var(--bg);color:var(--text);height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+header{gap:8px;display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:var(--panel);color:var(--gold)}
+select{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:8px;font-size:15px}
+#status{padding:6px 12px;font-size:12px;line-height:1.6;border-bottom:1px solid var(--line)}
+#status.error{color:var(--red)}
+main{flex:1;min-height:0;display:grid;grid-template-columns:1fr 320px}
+#chart{min-width:0;min-height:0}
+aside{overflow:auto;padding:10px;background:var(--panel);font-size:12px}
+h4{color:var(--gold);margin:8px 0}
+table{width:100%;border-collapse:collapse;text-align:right}
+td,th{padding:5px 3px;border-bottom:1px solid var(--line)}
+.signal{border-left:3px solid var(--green);padding-left:8px;margin-bottom:8px}
+.signal.down{border-color:var(--red)}
+small{color:var(--muted)}
+header a{color:var(--gold);text-decoration:none}
+#toggles{display:flex;flex-wrap:wrap;gap:12px;padding:4px 12px;font-size:12px}
+nav{display:none;background:var(--panel);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;padding:14px;background:none;border:0;color:var(--muted)}
+nav button.on{color:var(--gold);font-weight:700}
+@media(max-width:768px){
+  main{grid-template-columns:1fr}
+  nav{display:flex}
+  aside{display:none}
+  body[data-tab=signals] #chart,body[data-tab=chain] #chart{display:none}
+  body[data-tab=signals] aside,body[data-tab=chain] aside{display:block}
+  body[data-tab=signals] #chainBox,body[data-tab=chain] #signalBox{display:none}
+}
+</style>
 </head>
-<body>
+<body data-tab="chart">
+<header>
+  <b>అన్నపూర్ణ</b>
+  <a href="/academy">విద్యాలయం</a>
+  <select id="symbol" aria-label="సింబల్">
+    <option value="NIFTY">NIFTY 50</option><option value="BANKNIFTY">BANK NIFTY</option>
+    <option value="SENSEX">SENSEX</option><option value="CRUDEOIL">CRUDE OIL</option>
+    <option value="NATURALGAS">NATURAL GAS</option><option value="RELIANCE">RELIANCE</option>
+  </select>
+</header>
+<div id="status">లోడ్ అవుతోంది...</div>
+<div id="toggles">
+  <label><input type="checkbox" id="gann" checked> Gann</label>
+  <label><input type="checkbox" id="vwap" checked> VWAP</label>
+  <label><input type="checkbox" id="pd"> PDH/PDL</label>
+  <label><input type="checkbox" id="vol" checked> Volume</label>
+</div>
+<main>
+  <div id="chart"></div>
+  <aside>
+    <section id="signalBox"><h4>Gann అలర్ట్స్</h4><div id="signals"></div></section>
+    <section id="chainBox"><h4>Option chain (OI / మార్పు)</h4><div id="chain"></div></section>
+  </aside>
+</main>
+<nav>
+  <button class="on" data-tab="chart">Chart</button>
+  <button data-tab="signals">Signals</button>
+  <button data-tab="chain">Chain</button>
+</nav>
+<script>
+const $ = id => document.getElementById(id);
+let chart, series, lines = [], shown = '', busy = false, quoting = false, data = null, last = null, volume;
 
-  <div class="topbar">
-    <div class="brand">అన్నపూర్ణ</div>
-    <div class="controls">
-      <button class="btn active" id="symBtn" onclick="toggleMenu('symMenu')">NIFTY 50 ▾</button>
-      <div class="dropdown" id="symMenu" style="right:auto; left:0;">
-        <div class="sym-group">Indexes</div>
-        <div class="sym-item" onclick="selectSymbol('NIFTY')">NIFTY 50</div>
-        <div class="sym-item" onclick="selectSymbol('BANKNIFTY')">BANK NIFTY</div>
-        <div class="sym-item" onclick="selectSymbol('SENSEX')">SENSEX</div>
-        <div class="sym-group">MCX Commodities</div>
-        <div class="sym-item" onclick="selectSymbol('CRUDEOIL')">CRUDE OIL</div>
-        <div class="sym-item" onclick="selectSymbol('NATURALGAS')">NATURAL GAS</div>
-        <div class="sym-group">Stocks</div>
-        <div class="sym-item" onclick="selectSymbol('RELIANCE')">RELIANCE</div>
-      </div>
+if (window.LightweightCharts) {
+  chart = LightweightCharts.createChart($('chart'), {
+    autoSize: true,
+    layout: { background: { color: '#131822' }, textColor: '#E6EDF3' },
+    grid: { vertLines: { color: '#1C2331' }, horzLines: { color: '#1C2331' } },
+    timeScale: { timeVisible: true }
+  });
+  series = chart.addCandlestickSeries({ upColor: '#00C853', downColor: '#FF3B30',
+    borderVisible: false, wickUpColor: '#00C853', wickDownColor: '#FF3B30' });
+  volume = chart.addHistogramSeries({ priceScaleId: '', priceFormat: { type: 'volume' } });
+  volume.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
+}
 
-      <button class="btn" onclick="toggleMenu('indMenu')">Indicators ▾</button>
-      <div class="dropdown" id="indMenu">
-        <label><input type="checkbox" id="chkGann" checked onchange="loadData()" /> Gann Square of 9 (Spot 360° / Opt 1080°)</label>
-        <label><input type="checkbox" checked /> 15m / 1m Order Block (OB)</label>
-        <label><input type="checkbox" checked /> VWAP</label>
-        <label><input type="checkbox" /> PDH / PDL</label>
-        <label><input type="checkbox" /> Dual Supertrend (7,2 & 1,1)</label>
-        <label><input type="checkbox" checked /> RSI with EMA</label>
-        <label><input type="checkbox" /> Volume</label>
-        <label><input type="checkbox" checked /> Change in OI</label>
-        <label><input type="checkbox" checked /> GEX & DEX Overlay</label>
-      </div>
+function clearData() {
+  if (series) { series.setData([]); volume.setData([]); }
+  data = last = null;
+  lines.forEach(l => series.removePriceLine(l));
+  lines = [];
+  shown = '';
+  $('signals').innerHTML = $('chain').innerHTML = '';
+}
 
-      <button class="btn" onclick="toggleMenu('toolMenu')">Tools ▾</button>
-      <div class="dropdown" id="toolMenu">
-        <label><input type="checkbox" /> FRVP (Volume Profile)</label>
-        <label><input type="checkbox" /> Fibonacci Retracement</label>
-        <label><input type="checkbox" /> Gann Fan / Box</label>
-        <label><input type="checkbox" /> Gann Sqrt Calculator</label>
-      </div>
-
-      <a href="/academy" class="btn">📚 విద్యాలయం</a>
-    </div>
-  </div>
-
-  <div class="status-strip" id="statusCard">లోడ్ అవుతోంది...</div>
-
-  <div class="main">
-    <div class="charts-area">
-      <div class="chart-box" id="spotChart"></div>
-    </div>
-
-    <div class="sidebar" id="sidebar">
-      <div class="card" id="chainCard">
-        <h4>Option Chain / Change in OI / GEX & DEX</h4>
-        <div id="chainBox"></div>
-      </div>
-      <div class="card" id="signalCard">
-        <h4>తాజా ట్రేడింగ్ సిగ్నల్స్ (వాచ్‌మ్యాన్)</h4>
-        <div id="signalBox"></div>
-      </div>
-    </div>
-  </div>
-
-  <div class="mobile-nav">
-    <button class="active" onclick="showMobileTab('charts', this)">Charts</button>
-    <button onclick="showMobileTab('signals', this)">Signals</button>
-    <button onclick="showMobileTab('chain', this)">Chain</button>
-  </div>
-
-  <script>
-    let currentSymbol = 'NIFTY';
-    let chart, candleSeries;
-    let gannLines = [];
-    let liveWs = null;
-    let lastCandle = null;
-
-    function toggleMenu(id) {
-      document.querySelectorAll('.dropdown').forEach(el => {
-        if (el.id !== id) el.classList.remove('show');
-      });
-      document.getElementById(id).classList.toggle('show');
+async function load() {
+  if (busy || document.hidden) return;
+  busy = true;
+  const sym = $('symbol').value;
+  try {
+    const res = await fetch(`/api/dashboard?symbol=${sym}`);
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.detail);
+    if (sym !== $('symbol').value) return;
+    render(d);
+  } catch (e) {
+    if (sym === $('symbol').value) {
+      clearData();
+      $('status').className = 'error';
+      $('status').textContent = `డేటా రాలేదు: ${e.message}`;
     }
+  } finally {
+    busy = false;
+    if (sym !== $('symbol').value) load();
+  }
+}
 
-    document.addEventListener('click', (e) => {
-      if (!e.target.closest('.controls')) {
-        document.querySelectorAll('.dropdown').forEach(el => el.classList.remove('show'));
-      }
-    });
+function render(d) {
+  const v = x => x ?? '—';
+  $('status').className = '';
+  data = d;
+  $('status').innerHTML = `<b>${d.name}</b> <b id="ltp">${d.ltp}</b> | RSI ${v(d.rsi)} (EMA ${v(d.rsi_ema)}) | PCR ${v(d.pcr)}<br>
+    <small>${d.open ? 'మార్కెట్ ఓపెన్' : 'మార్కెట్ క్లోజ్'} · ${d.updated}` +
+    (d.option ? ` · ATM ${d.option.strike} CE ${d.option.ltp}, 90° పైన ${d.option.levels.resistance[0].price}` : '') + '</small>';
+  if (series) {
+    // 19800 సెకన్లు = IST
+    series.setData(d.candles.map(c => ({ time: c[0] + 19800, open: c[1], high: c[2], low: c[3], close: c[4] })));
+    const c = d.candles.at(-1);
+    last = c ? { time: c[0] + 19800, open: c[1], high: c[2], low: c[3], close: c[4] } : null;
+    draw();
+    if (shown !== d.symbol) { chart.timeScale().fitContent(); shown = d.symbol; }
+  }
+  $('signals').innerHTML = d.signals.map(s =>
+    `<div class="signal ${s.up ? '' : 'down'}">${s.text}<br><small>${s.time}</small></div>`).join('')
+    || '<small>ఇంకా అలర్ట్స్ లేవు</small>';
+  $('chain').innerHTML = d.chain.length
+    ? '<table><tr><th>CE OI</th><th>మార్పు</th><th>Strike</th><th>PE OI</th><th>మార్పు</th></tr>' +
+      d.chain.map(r => `<tr><td>${r.ce_oi}</td><td>${r.ce_chg}</td><th>${r.strike}</th><td>${r.pe_oi}</td><td>${r.pe_chg}</td></tr>`).join('') + '</table>'
+    : '<small>ఈ సింబల్‌కు option chain రాలేదు</small>';
+}
 
-    function selectSymbol(sym) {
-      currentSymbol = sym;
-      document.getElementById('symMenu').classList.remove('show');
-      loadData();
-    }
+function draw() {
+  if (!series || !data) return;
+  lines.forEach(l => series.removePriceLine(l));
+  lines = [];
+  const add = (on, price, title, color) => {
+    if ($(on).checked && price) lines.push(series.createPriceLine({ price, title, color, lineWidth: 1 }));
+  };
+  data.gann.resistance.slice(0, 2).forEach(l => add('gann', l.price, `R ${l.angle}`, '#FF3B30'));
+  data.gann.support.slice(0, 2).forEach(l => add('gann', l.price, `S ${l.angle}`, '#00C853'));
+  add('vwap', data.vwap, 'VWAP', '#FFB300');
+  add('pd', data.pdh, 'PDH', '#29B6F6');
+  add('pd', data.pdl, 'PDL', '#AB47BC');
+  volume.setData($('vol').checked ? data.candles.map(c => ({ time: c[0] + 19800, value: c[5],
+    color: c[4] >= c[1] ? '#00C85355' : '#FF3B3055' })) : []);
+}
 
-    function showMobileTab(tab, btn) {
-      document.querySelectorAll('.mobile-nav button').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      const sb = document.getElementById('sidebar');
-      const chainCard = document.getElementById('chainCard');
-      const signalCard = document.getElementById('signalCard');
+async function tick() {
+  if (quoting || document.hidden || !data || !data.open) return;
+  quoting = true;
+  const sym = data.symbol;
+  try {
+    const res = await fetch(`/api/quote?symbol=${sym}`);
+    const q = await res.json();
+    if (!res.ok) throw new Error(q.detail);
+    if (!data || data.symbol !== sym || !q.open) return;
+    $('ltp').textContent = q.ltp;
+    const time = q.time + 19800;
+    if (!series || (last && time < last.time)) return;
+    last = last && last.time === time
+      ? { ...last, high: Math.max(last.high, q.ltp), low: Math.min(last.low, q.ltp), close: q.ltp }
+      : { time, open: q.ltp, high: q.ltp, low: q.ltp, close: q.ltp };
+    series.update(last);
+  } catch (e) {
+    $('status').className = 'error';
+    $('status').textContent = `లైవ్ ధర ఆగింది: ${e.message}`;
+  } finally {
+    quoting = false;
+  }
+}
 
-      if (tab === 'charts') {
-        sb.classList.remove('mobile-show');
-      } else if (tab === 'signals') {
-        sb.classList.add('mobile-show');
-        chainCard.style.display = 'none';
-        signalCard.style.display = 'block';
-      } else if (tab === 'chain') {
-        sb.classList.add('mobile-show');
-        chainCard.style.display = 'block';
-        signalCard.style.display = 'none';
-      }
-    }
-
-    function initChart() {
-      const container = document.getElementById('spotChart');
-      chart = LightweightCharts.createChart(container, {
-        autoSize: true,
-        layout: { background: { color: '#131822' }, textColor: '#E6EDF3' },
-        grid: { vertLines: { color: '#1C2331' }, horzLines: { color: '#1C2331' } },
-        timeScale: { timeVisible: true }
-      });
-      candleSeries = chart.addCandlestickSeries({
-        upColor: '#00C853', downColor: '#FF3B30', borderVisible: false,
-        wickUpColor: '#00C853', wickDownColor: '#FF3B30'
-      });
-    }
-
-    function connectWebSocket(sym) {
-      if (liveWs) {
-        liveWs.close();
-        liveWs = null;
-      }
-      const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-      liveWs = new WebSocket(`${proto}://${location.host}/ws/live/${sym}`);
-      liveWs.onmessage = (event) => {
-        try {
-          const tick = JSON.parse(event.data);
-          if (!tick.ltp) return;
-          const ltpEl = document.getElementById('liveLtp');
-          if (ltpEl) ltpEl.textContent = tick.ltp;
-
-          if (lastCandle && tick.time >= lastCandle.time) {
-            if (tick.time === lastCandle.time) {
-              lastCandle.close = tick.ltp;
-              if (tick.ltp > lastCandle.high) lastCandle.high = tick.ltp;
-              if (tick.ltp < lastCandle.low) lastCandle.low = tick.ltp;
-            } else {
-              lastCandle = {
-                time: tick.time,
-                open: lastCandle.close,
-                high: tick.ltp,
-                low: tick.ltp,
-                close: tick.ltp
-              };
-            }
-            candleSeries.update(lastCandle);
-          }
-        } catch (e) {}
-      };
-    }
-
-    async function loadData() {
-      try {
-        const res = await fetch(`/api/dashboard?symbol=${currentSymbol}`);
-        const data = await res.json();
-        document.getElementById('symBtn').textContent = `${data.name} ▾`;
-
-        const ind = data.indicators;
-        document.getElementById('statusCard').innerHTML = `
-          <span><span class="live-dot"></span><b>${data.name}</b> | LTP: <b id="liveLtp" style="color:#FFB300">${data.spot_ltp}</b></span>
-          <span>ట్రెండ్: <b style="color:#00C853">${ind.trend}</b> | 1m OB: <b>${ind.ob_zone}</b></span>
-          <span>VWAP: ${ind.vwap} | RSI: ${ind.rsi} (EMA: ${ind.rsi_ema})</span>
-          <span>PCR: ${ind.pcr} | GEX: ${ind.gex} | DEX: ${ind.dex}</span>
-        `;
-
-        document.getElementById('chainBox').innerHTML = data.option_chain.map(r => `
-          <div class="oi-row">
-            <span style="color:#FF3B30; width:45px">CE ${r.ce_oi}</span>
-            <b>${r.strike}</b>
-            <span style="color:#00C853; width:45px; text-align:right">PE ${r.pe_oi}</span>
-          </div>
-        `).join('');
-
-        document.getElementById('signalBox').innerHTML = data.signals.map(s => `
-          <div style="border-left:3px solid #00C853; padding-left:8px; margin-bottom:8px;">
-            <b>${s.strike} (${s.action})</b><br>
-            ఎంట్రీ: ${s.entry} | SL: <span style="color:#FF3B30">${s.sl}</span><br>
-            టార్గెట్: ${s.target}<br>
-            <span style="color:#8B949E">${s.reason}</span>
-          </div>
-        `).join('');
-
-        if (data.candles && data.candles.length > 0) {
-          candleSeries.setData(data.candles);
-          lastCandle = { ...data.candles[data.candles.length - 1] };
-        }
-
-        gannLines.forEach(l => candleSeries.removePriceLine(l));
-        gannLines = [];
-        if (document.getElementById('chkGann').checked) {
-          data.spot_gann.resistance.slice(0, 2).forEach(lvl => {
-            gannLines.push(candleSeries.createPriceLine({
-              price: lvl.price, color: '#f87171', lineWidth: 1, title: `RES ${lvl.angle}`
-            }));
-          });
-          data.spot_gann.support.slice(0, 2).forEach(lvl => {
-            gannLines.push(candleSeries.createPriceLine({
-              price: lvl.price, color: '#4ade80', lineWidth: 1, title: `SUP ${lvl.angle}`
-            }));
-          });
-        }
-
-        connectWebSocket(currentSymbol);
-      } catch (err) {
-        document.getElementById('statusCard').innerHTML = `<span style="color:#FF3B30">డేటా లోడ్ కాలేదు. మళ్లీ ప్రయత్నిస్తోంది...</span>`;
-      }
-    }
-
-    initChart();
-    loadData();
-  </script>
+$('toggles').onchange = draw;
+$('symbol').onchange = () => { clearData(); $('status').textContent = 'లోడ్ అవుతోంది...'; load(); };
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.body.dataset.tab = b.dataset.tab;
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+});
+document.addEventListener('visibilitychange', load);
+load();
+setInterval(load, 15000);
+setInterval(tick, 2000);
+</script>
 </body>
 </html>
