@@ -19,9 +19,11 @@ SYMBOLS = {k: v for group in WATCHLIST.values() for k, v in group.items()}
 LAST_PRICE, LAST_ALERTS, SIGNALS, CACHE, QUOTES = {}, {}, [], {}, {}
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
-fyers = (fyersModel.FyersModel(client_id=FYERS_CLIENT_ID, token=FYERS_ACCESS_TOKEN,
+_cid = (FYERS_CLIENT_ID or "").strip()
+_tok = (FYERS_ACCESS_TOKEN or "").strip()
+fyers = (fyersModel.FyersModel(client_id=_cid, token=_tok,
                                is_async=False, log_path="")
-         if FYERS_CLIENT_ID and FYERS_ACCESS_TOKEN else None)
+         if _cid and _tok else None)
 
 def now_ist():
     return dt.datetime.now(IST)
