@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse
 from fyers_apiv3 import fyersModel
 
 from config import *
-from token_manager import router as token_router, get_active_token
+from token_manager import router as token_router, get_active_token, auto_refresh_access_token
 
 IST = pytz.timezone("Asia/Kolkata")
 SYMBOLS = {k: v for group in WATCHLIST.values() for k, v in group.items()}
@@ -57,11 +57,18 @@ def _get_active_token():
 
 def call(method, data):
     _cid = (FYERS_CLIENT_ID or "").strip()
-    _tok = _get_active_token()
+    _tok = get_active_token()
     if not (_cid and _tok):
-        raise RuntimeError("FYERS టోకెన్ సెట్ చేయలేదు (/token చేసి పెట్టండి)")
+        raise RuntimeError("FYERS టోకెన్ సెట్ చేయలేదు (/token పేజీకి వెళ్లండి)")
     client = fyersModel.FyersModel(client_id=_cid, token=_tok, is_async=False, log_path="")
     res = getattr(client, method)(data=data)
+
+    if res.get("s") != "ok" and "valid token" in str(res.get("message", "")).lower():
+        new_tok = auto_refresh_access_token()
+        if new_tok:
+            client = fyersModel.FyersModel(client_id=_cid, token=new_tok, is_async=False, log_path="")
+            res = getattr(client, method)(data=data)
+
     if res.get("s") != "ok":
         raise RuntimeError(f"FYERS {method}: {res.get('message', 'error')}")
     return res
